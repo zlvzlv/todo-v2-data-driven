@@ -1,0 +1,28 @@
+W13 排错证据：第一版 App.tsx 故意写坏后先跑 npx tsc --noEmit --pretty 的真实输出。
+错误 1-3（TS2614）：三个页面都是 default export，App.tsx 却按命名导出引入；
+错误 4（TS2322）：Route 上多写了一个 NavLink 才有的 end 属性。
+修正：改成 default import、删掉 Route 上的 end；重跑 npx tsc --noEmit 通过（见 w13-checks.log）。
+
+src/App.tsx:5:10 - error TS2614: Module '"./pages/HomePage"' has no exported member 'HomePage'. Did you mean to use 'import HomePage from "./pages/HomePage"' instead?
+
+5 import { HomePage } from './pages/HomePage';
+           ~~~~~~~~
+
+src/App.tsx:6:10 - error TS2614: Module '"./pages/NotFoundPage"' has no exported member 'NotFoundPage'. Did you mean to use 'import NotFoundPage from "./pages/NotFoundPage"' instead?
+
+6 import { NotFoundPage } from './pages/NotFoundPage';
+           ~~~~~~~~~~~~
+
+src/App.tsx:7:10 - error TS2614: Module '"./pages/TodoPage"' has no exported member 'TodoPage'. Did you mean to use 'import TodoPage from "./pages/TodoPage"' instead?
+
+7 import { TodoPage } from './pages/TodoPage';
+           ~~~~~~~~
+
+src/App.tsx:31:27 - error TS2322: Type '{ path: string; end: true; element: Element; }' is not assignable to type 'IntrinsicAttributes & RouteProps'.
+  Property 'end' does not exist on type 'IntrinsicAttributes & RouteProps'.
+
+31           <Route path="/" end element={<HomePage />} />
+                             ~~~
+
+
+Found 4 errors in the same file, starting at: src/App.tsx:5

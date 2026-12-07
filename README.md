@@ -12,23 +12,57 @@
 - **AI「假 React」审查**：AI 的修复版仍有 DOM 操作、对象变异、空值校验丢失三类残留，
   业务规则用例 3 条全红（`w11-ai-fix-tests.log`），人工拒绝后重写。
 
+## W13：V4.0 RC（React Router 接入）
+
+在 W12（Context 主题切换 + useEffect 持久化）之上做工程升级，不重写 Todo 业务组件：
+
+- **页面拆分**：`src/pages/HomePage.tsx`（介绍 + `Link` 去 /todos）、`src/pages/TodoPage.tsx`
+  （直接挂 W12 的 `TodoApp`，state 与 localStorage 持久化完全保留）、`src/pages/NotFoundPage.tsx`
+  （404 + 回首页 Link）。
+- **路由**：`src/App.tsx` 用 `BrowserRouter` 包 `Routes`，三条路由 `/` → HomePage、
+  `/todos` → TodoPage、`*` → NotFoundPage；顶部 `AppNav` 用两个 `NavLink`，
+  `isActive` 给当前页加 `active` class。
+- **主题与状态**：`ThemeProvider` 仍在 `main.tsx` 里包住 `<App />`，切路由不卸载、主题不重置；
+  Todo 数据靠 `TodoApp` 的 `useState` 惰性初始化从 localStorage 恢复。
+- **构建与验证**：`npx tsc --noEmit` / `npm run lint` / `npm test`（40 条）/ `npm run build` 全过，
+  `npm run preview`（默认 4173）验证生产产物；真实 Edge 无头浏览器逐项验证首页 / 待办 / 兜底 /
+  刷新 / 前进后退 / 主题跨页，结论见 `docs/ai-review/w13-ui-check.log`。
+- **排错证据**：第一版 `App.tsx` 故意写坏（default export 被当成命名导入 + Route 上多写 `end`），
+  `npx tsc --noEmit --pretty` 的真实报错见 `docs/ai-review/w13-tsc-error.log`。
+- **AI 建议审查**：路由表是否值得抽离成 `routes.tsx`，Prompt 与 AI 回复原文见
+  `docs/ai-review/w13-prompt.md` / `w13-router-review.md`，结论是暂不抽离、只拆 `AppNav`。
+
 ## 目录
 
 ```text
 src/
+  App.tsx                   W13 应用外壳：BrowserRouter + 三条路由 + AppNav（NavLink）
+  pages/
+    HomePage.tsx            首页：项目介绍 + Link 进入 /todos
+    TodoPage.tsx            待办页：复用 W12 的 TodoApp 作为页面主体
+    NotFoundPage.tsx        兜底页：path="*" 命中，404 + 回首页 Link
   components/
-    TodoApp.tsx            根组件：useState + 增删改 + 启动迁移 + 持久化
-    TodoForm.tsx           受控输入 + 提交回调（Enter 兼容中文输入法）
-    TodoList.tsx           列表：空态 / 映射 TodoItem
-    TodoItem.tsx           单条：checkbox + 文本 + 编辑/删除按钮
-  main.tsx                 React 挂载入口（createRoot + StrictMode）
+    TodoApp.tsx             根组件：useState + 增删改 + 启动迁移 + 持久化
+    TodoForm.tsx            受控输入 + 提交回调（Enter 兼容中文输入法）
+    TodoList.tsx            列表：空态 / 映射 TodoItem
+    TodoItem.tsx            单条：checkbox + 文本 + 编辑/删除按钮
+    ThemeToggle.tsx         主题切换按钮（消费 ThemeContext）
+    ThemeStatus.tsx         统计栏里的当前主题（消费 ThemeContext）
+  context/
+    ThemeContext.tsx        ThemeProvider + useTheme（light/dark + localStorage）
+  main.tsx                 React 挂载入口（createRoot + StrictMode + ThemeProvider + App）
   todo.ts                  数据层纯函数（addTodo/toggleTodo/updateTodo/...）
   storage.ts               V3 版本化存储 + v1/v2 数据迁移
   storage.test.ts          存储迁移测试 11 条
   todo.test.ts             手写单测 16 条
   todo.ai.patched.test.ts  审查 AI 生成测试后修补的 13 条
-  styles.css               样式
+  styles.css               样式（含 W13 导航 / 首页 / 404 样式）
 docs/ai-review/
+  w13-prompt.md            W13 任务 3 发给 AI 的路由抽离 Prompt 原文
+  w13-router-review.md     AI 建议原文摘录 + 抽离结论
+  w13-tsc-error.log        修正前 npx tsc --noEmit --pretty 的真实报错
+  w13-checks.log           tsc / lint / test / build 四项真实输出
+  w13-ui-check.log         真实浏览器逐项行为验证结论
   w11-prompt.md            任务 3 的结构化 Prompt（不许保留 DOM 操作/变异）
   w11-ai-fix.tsx           AI「假 React」修复版原稿（留档，不参与构建）
   w11-ai-fix-tests.log     AI 版业务规则用例 3 failed 的真实日志
@@ -48,6 +82,7 @@ npm run typecheck     # tsc --noEmit（strict + noUncheckedIndexedAccess）
 npm run lint          # eslint src --ext .ts,.tsx
 npm run format:check  # prettier --check
 npm run build         # tsc --noEmit && vite build
+npm run preview       # 预览生产产物（默认 http://localhost:4173/）
 npm run dev           # 本地起 Vite（http://localhost:5173/）
 ```
 
@@ -64,3 +99,6 @@ npm run dev           # 本地起 Vite（http://localhost:5173/）
    启动时走 `readSnapshot` 迁移 W9 老数据。
 6. **DOM 自查**：全项目只有 `main.tsx` 的 `document.getElementById('root')` 挂载点一处，
    `src/components` 下 0 处 DOM 查询 / `innerHTML` / 对象变异。
+7. **路由边界（W13）**：`ThemeProvider` 在 `App` 外层（`main.tsx`），`BrowserRouter` 在 `App` 内层，
+   所以切路由只重建页面、不重建 Provider；`TodoApp` 的 state 会随页面卸载而丢，
+   靠 localStorage 惰性初始化恢复——这正是"切页后数据仍在"的验证点。

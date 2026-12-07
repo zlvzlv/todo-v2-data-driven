@@ -180,3 +180,129 @@ html[data-theme='dark'] .filter-row button.active {
   background: #2563eb;
   color: #fff;
 }
+
+/* ---------- W13：路由外壳（导航 + 首页 / 404 页面） ---------- */
+#root {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+.app-shell {
+  width: 100%;
+  max-width: 620px;
+}
+.app-nav {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.nav-link {
+  padding: 8px 16px;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  background: #fff;
+  color: #1f2937;
+  font-size: 14px;
+  text-decoration: none;
+}
+.nav-link:hover {
+  border-color: #3b82f6;
+  color: #3b82f6;
+}
+.nav-link.active {
+  background: #3b82f6;
+  border-color: #3b82f6;
+  color: #fff;
+}
+.page {
+  padding: 28px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+.page-home h1,
+.page-404 h1 {
+  margin: 0 0 12px;
+  font-size: 24px;
+  color: #1f2937;
+}
+.page .lead {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #4b5563;
+}
+.feature-list {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.9;
+  color: #374151;
+}
+.feature-list code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 13px;
+}
+.cta-link {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 10px 18px;
+  border-radius: 8px;
+  background: #3b82f6;
+  color: #fff;
+  font-size: 15px;
+  text-decoration: none;
+}
+.cta-link:hover {
+  background: #2563eb;
+}
+.page-todos {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.page-todos .todo-app {
+  margin: 0 auto;
+}
+.page-404 {
+  text-align: center;
+}
+.status-code {
+  margin: 0;
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #3b82f6;
+}
+html[data-theme='dark'] .app-nav .nav-link {
+  background: #1e293b;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+html[data-theme='dark'] .app-nav .nav-link.active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+html[data-theme='dark'] .page {
+  background: #1e293b;
+  color: #e2e8f0;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+html[data-theme='dark'] .page h1 {
+  color: #e2e8f0;
+}
+html[data-theme='dark'] .page .lead {
+  color: #94a3b8;
+}
+html[data-theme='dark'] .feature-list {
+  color: #cbd5e1;
+}
+html[data-theme='dark'] .feature-list code {
+  background: #0f172a;
+  color: #93c5fd;
+}

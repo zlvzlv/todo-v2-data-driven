@@ -1,0 +1,29 @@
+W13 真实浏览器验证（Edge headless，用 puppeteer.connect 驱动）：
+dev server 5176 上逐项验证路由、导航高亮、切页数据、刷新、前进后退、兜底页、主题跨页；
+build 后 npm run preview（4173）验证生产产物直接访问 /todos 与未知路径。
+
+① 访问 /：pathname=/，首页标题「Todo V4.0 RC」，导航高亮=「首页」
+① / 渲染首页且导航高亮首页
+② 首页 Link 跳转 /todos 且导航高亮待办
+② 点首页「进入待办页面」→ pathname=/todos，导航高亮=「待办」
+③ /todos 新增 3 条后列表条数=3，当前主题=light
+④ 切页往返（/todos → / → /todos）：回到 /todos 条数=3，列表=买牛奶 | 写周报 | 复习数据库
+   数据来源：进入 /todos 时 TodoApp 重新挂载，用惰性初始化读 localStorage['todo-app-v3']（本次快照 160 字符）
+④ 切页往返后 3 条任务仍在（localStorage 恢复）
+⑤ 在 /todos 直接刷新：pathname=/todos，刷新后条数=3
+⑤ 刷新后仍是 /todos 且数据在
+⑥ 前进后退：后退后 pathname=/（Todo V4.0 RC），前进后 pathname=/todos，条数=3
+⑥ 前进后退视图随 URL 切换
+⑦ 访问 /not-found-xxx：显示 404 兜底页（状态码文本=404），导航无高亮项=true
+⑦ 未知路径显示兜底页
+   多级未知路径 /a/b/c?x=1 同样命中兜底页（404）
+⑧ 主题跨页：切换前=light，点「切换深色」后=dark，切到 / 后=dark，再回 /todos=dark（localStorage.todo-theme=dark），深色下条数=3
+⑧ 切页后主题不变（ThemeProvider 在 App 外层未卸载）
+
+⑨ npm run preview 输出（160 字节）：➜  Local:   http://localhost:4173/
+  ➜  Network: use --host to expose
+   产物首页 HTTP 200，index.html 引用 JS=assets/index-BXpF9zTi.js
+   预览页直接访问 http://127.0.0.1:4173/todos（SPA 回退到 index.html）：pathname=/todos，新增后列表条数=4，导航高亮=「待办」
+   预览产物刷新后条数=4（localStorage 在产物里同样生效）
+⑨ 预览产物直接访问 /todos 可渲染且数据在
+   预览产物访问 /not-found-in-preview 同样显示兜底页 ✓
