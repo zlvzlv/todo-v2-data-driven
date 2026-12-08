@@ -1,4 +1,5 @@
 import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom';
+import ArchivePage from './pages/ArchivePage';
 import HomePage from './pages/HomePage';
 import NotFoundPage from './pages/NotFoundPage';
 import TodoPage from './pages/TodoPage';
@@ -16,12 +17,18 @@ function AppNav() {
       >
         待办
       </NavLink>
+      <NavLink
+        to="/archive"
+        className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+      >
+        归档演示
+      </NavLink>
     </nav>
   );
 }
 
 /**
- * 应用外壳：BrowserRouter 包住 Routes，三个路由分别是首页、待办页和 * 兜底。
+ * 应用外壳：BrowserRouter 包住 Routes，四条路由分别是首页、待办页、归档演示页和 * 兜底。
  * ThemeProvider 在 main.tsx 里包住 App，所以切路由时 Provider 不卸载、主题不重置。
  */
 export default function App() {
@@ -32,6 +39,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/todos" element={<TodoPage />} />
+          <Route path="/archive" element={<ArchivePage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </div>

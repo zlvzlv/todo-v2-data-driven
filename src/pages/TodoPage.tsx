@@ -1,14 +1,136 @@
-import TodoApp from '../components/TodoApp';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  MAX_TEXT_LENGTH,
+  filterTodos,
+  type Todo,
+  type TodoFilter,
+} from '../todo';
+import { STORAGE_VERSION, readSnapshot, writeSnapshot, type TodoSnapshot } from '../storage';
+import { useTodos } from '../hooks/useTodos';
+import TodoForm from '../components/TodoForm';
+import TodoList from '../components/TodoList';
+import ThemeStatus from '../components/ThemeStatus';
+import ThemeToggle from '../components/ThemeToggle';
+
+const STORAGE_KEY = 'todo-app-v3';
+const LEGACY_STORAGE_KEY = 'todo-app-v2';
+
+const FILTER_OPTIONS: readonly { readonly value: TodoFilter; readonly label: string }[] = [
+  { value: 'all', label: '全部' },
+  { value: 'active', label: '未完成' },
+  { value: 'completed', label: '已完成' },
+];
+
+interface StartupState {
+  readonly todos: readonly Todo[];
+  readonly filter: TodoFilter;
+}
+
+function readStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch (error: unknown) {
+    console.error('[Todo] 读取存储失败', error);
+    return null;
+  }
+}
+
+function persist(snapshot: TodoSnapshot): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, writeSnapshot(snapshot));
+  } catch (error: unknown) {
+    console.error('[Todo] 保存失败', error);
+  }
+}
+
+/** 惰性初始化用：只在组件首次渲染时读一次存储；读不到或坏数据就回空状态 */
+function loadInitialState(): StartupState {
+  const raw = readStorage(STORAGE_KEY) ?? readStorage(LEGACY_STORAGE_KEY);
+  const result = readSnapshot(raw);
+  if (!result.ok) {
+    return { todos: [], filter: 'all' };
+  }
+  return { todos: result.snapshot.todos, filter: result.snapshot.filter };
+}
 
 /**
- * 待办页：直接复用 W12 的 TodoApp 作为页面主体。
- * state、localStorage 持久化都留在 TodoApp / storage.ts 里，本页只负责挂载，
- * 导航和主题由 App 外壳提供，所以离开本页时 TodoApp 会卸载、再进来时走惰性初始化从存储恢复。
+ * 待办页：W14 之后它成了「容器」——增删改逻辑在 useTodos 里，持久化仍留在本页。
  */
 export default function TodoPage() {
+  const [initial] = useState<StartupState>(() => loadInitialState());
+  const { todos, addTodo, toggleTodo, removeTodo, editTodo } = useTodos(initial.todos);
+  const [filter, setFilter] = useState<TodoFilter>(initial.filter);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    persist({ version: STORAGE_VERSION, todos, filter });
+  }, [todos, filter]);
+
+  const visibleTodos = useMemo(() => filterTodos(todos, filter), [todos, filter]);
+  const activeCount = todos.filter((todo) => !todo.completed).length;
+
+  const handleAdd = (rawText: string): boolean => {
+    const outcome = addTodo(rawText);
+    if (!outcome.ok) {
+      setMessage(
+        outcome.reason === 'too-long'
+          ? `单条内容不能超过 ${MAX_TEXT_LENGTH} 字`
+          : '请输入内容后再添加',
+      );
+      return false;
+    }
+    setMessage('');
+    return true;
+  };
+
+  const handleEdit = (id: number): void => {
+    const target = todos.find((todo) => todo.id === id);
+    if (target === undefined) return;
+    const newText = window.prompt('修改任务内容：', target.text);
+    if (newText === null) return;
+    const outcome = editTodo(id, newText);
+    if (!outcome.ok) {
+      setMessage(
+        outcome.reason === 'too-long' ? `单条内容不能超过 ${MAX_TEXT_LENGTH} 字` : '内容不能为空',
+      );
+      return;
+    }
+    setMessage('');
+  };
+
   return (
     <section className="page page-todos">
-      <TodoApp />
+      <div className="todo-app">
+        <header className="app-header">
+          <h1>Todo V4.0</h1>
+          <ThemeToggle />
+        </header>
+        <TodoForm message={message} onAdd={handleAdd} />
+        <nav className="filter-row" aria-label="筛选">
+          {FILTER_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={option.value === filter ? 'active' : ''}
+              onClick={() => {
+                setFilter(option.value);
+              }}
+            >
+              {option.label}
+            </button>
+          ))}
+        </nav>
+        <p className="summary">
+          共 {todos.length} 条，未完成 {activeCount} 条
+          <ThemeStatus />
+        </p>
+        <TodoList
+          todos={visibleTodos}
+          onToggle={toggleTodo}
+          onRemove={removeTodo}
+          onEdit={handleEdit}
+        />
+      </div>
     </section>
   );
 }

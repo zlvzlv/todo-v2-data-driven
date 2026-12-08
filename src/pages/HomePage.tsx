@@ -4,15 +4,21 @@ import { Link } from 'react-router-dom';
 export default function HomePage() {
   return (
     <section className="page page-home">
-      <h1>Todo V4.0 RC</h1>
+      <h1>Todo V4.0</h1>
       <p className="lead">
-        这是在 W12 React 版 Todo 上做的工程升级：业务组件不动，只把它放进一个带路由的应用外壳。
+        这是在 W12 React 版 + W13 路由外壳上做的正式版收尾：把增删改逻辑抽成自定义 Hook，
+        用最小演示页验证状态独立，再动手测量重渲染、按需优化。
       </p>
       <ul className="feature-list">
-        <li>3 个路由：<code>/</code> 首页、<code>/todos</code> 待办、<code>*</code> 兜底 404</li>
-        <li>顶部导航用 NavLink，当前页高亮</li>
-        <li>主题切换挂在应用外壳上，切页不重置</li>
-        <li>Todo 数据仍在 localStorage，切页/刷新都能恢复</li>
+        <li>
+          4 个路由：<code>/</code> 首页、<code>/todos</code> 待办、<code>/archive</code> 归档演示、
+          <code>*</code> 兜底 404
+        </li>
+        <li>
+          增删改逻辑在自定义 Hook <code>src/hooks/useTodos.ts</code> 里，两个页面各调一次、状态各自独立
+        </li>
+        <li>TodoItem 用 React.memo，Hook 内的操作函数用 useCallback，过滤结果用 useMemo</li>
+        <li>持久化仍留在页面（TodoPage 写 localStorage），Hook 只管内存状态</li>
       </ul>
       <Link className="cta-link" to="/todos">
         进入待办页面 →

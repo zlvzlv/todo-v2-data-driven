@@ -306,3 +306,58 @@ html[data-theme='dark'] .feature-list code {
   background: #0f172a;
   color: #93c5fd;
 }
+
+
+/* ---------- W14：归档演示页（ArchivePage，最小实现） ---------- */
+.page-archive .input-row {
+  margin-top: 4px;
+}
+#archive-input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 15px;
+  outline: none;
+}
+#archive-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+#archive-add-btn {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #10b981;
+  color: #fff;
+  font-size: 15px;
+  cursor: pointer;
+}
+#archive-message {
+  min-height: 20px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #dc2626;
+}
+#archive-list {
+  padding: 0;
+  margin: 16px 0 0;
+  list-style: none;
+  border-top: 1px solid #f3f4f6;
+}
+#archive-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #f3f4f6;
+}
+html[data-theme='dark'] #archive-input {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-color: #334155;
+}
+html[data-theme='dark'] #archive-list,
+html[data-theme='dark'] #archive-list li {
+  border-color: #334155;
+}
