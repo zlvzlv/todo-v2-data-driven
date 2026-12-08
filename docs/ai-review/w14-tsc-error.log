@@ -1,0 +1,72 @@
+W14 排错证据：第一版 useTodos / TodoPage / ArchivePage 故意写坏后，
+npx tsc --noEmit --pretty 的真实输出，共 10 条错误 3 个文件：
+TS2304（Hook 里用了 useState 却没 import，连带 4 条 TS7006 隐式 any）、
+TS2741（ArchivePage 初始示例是 Todo[]，手写对象漏了 completed）、
+TS2353（把 useTodos 当成「选项对象」传参，实际签名是位置参数）、
+TS2307（import 路径写成 ../hooks/useTodo，少了个 s，连带 2 条 TS7006）、
+（TS2741/TS2353 都出在 ArchivePage 同一次调用上）。
+修正：补 import、补 completed 字段、改回位置参数、路径改成 ../hooks/useTodos；
+重跑 npx tsc --noEmit 通过（见 w14-checks.log）。
+
+src/hooks/useTodos.ts:42:29 - error TS2304: Cannot find name 'useState'.
+
+42   const [todos, setTodos] = useState<readonly Todo[]>(initialTodos);
+                               ~~~~~~~~
+
+src/hooks/useTodos.ts:48:15 - error TS7006: Parameter 'prev' implicitly has an 'any' type.
+
+48     setTodos((prev) => {
+                 ~~~~
+
+src/hooks/useTodos.ts:61:15 - error TS7006: Parameter 'prev' implicitly has an 'any' type.
+
+61     setTodos((prev) => toggleTodoInList(prev, id));
+                 ~~~~
+
+src/hooks/useTodos.ts:65:15 - error TS7006: Parameter 'prev' implicitly has an 'any' type.
+
+65     setTodos((prev) => removeTodoFromList(prev, id));
+                 ~~~~
+
+src/hooks/useTodos.ts:72:15 - error TS7006: Parameter 'prev' implicitly has an 'any' type.
+
+72     setTodos((prev) => {
+                 ~~~~
+
+src/pages/ArchivePage.tsx:10:41 - error TS2741: Property 'completed' is missing in type '{ id: number; text: string; }' but required in type 'Todo'.
+
+10 const DEMO_ARCHIVED: readonly Todo[] = [{ id: 1, text: '示例：上季度已归档的任务' }];
+                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+  src/todo.ts:12:12
+    12   readonly completed: boolean;
+                  ~~~~~~~~~
+    'completed' is declared here.
+
+src/pages/ArchivePage.tsx:14:5 - error TS2353: Object literal may only specify known properties, and 'initialTodos' does not exist in type 'readonly Todo[]'.
+
+14     initialTodos: DEMO_ARCHIVED,
+       ~~~~~~~~~~~~
+
+src/pages/TodoPage.tsx:9:26 - error TS2307: Cannot find module '../hooks/useTodo' or its corresponding type declarations.
+
+9 import { useTodos } from '../hooks/useTodo';
+                           ~~~~~~~~~~~~~~~~~~
+
+src/pages/TodoPage.tsx:72:37 - error TS7006: Parameter 'todo' implicitly has an 'any' type.
+
+72   const activeCount = todos.filter((todo) => !todo.completed).length;
+                                       ~~~~
+
+src/pages/TodoPage.tsx:89:32 - error TS7006: Parameter 'todo' implicitly has an 'any' type.
+
+89     const target = todos.find((todo) => todo.id === id);
+                                  ~~~~
+
+
+Found 10 errors in 3 files.
+
+Errors  Files
+     5  src/hooks/useTodos.ts:42
+     2  src/pages/ArchivePage.tsx:10
+     3  src/pages/TodoPage.tsx:9

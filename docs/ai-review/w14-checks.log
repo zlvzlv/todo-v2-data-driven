@@ -1,0 +1,36 @@
+# npx tsc --noEmit（无输出 = 通过）
+
+
+# npx eslint src --ext .ts,.tsx（无输出 = 通过）
+
+
+# npm test
+> todo-v4-react@4.0.0 test
+> vitest run
+
+
+ RUN  v5.0.5 todo-ts
+
+ ✓ src/todo.ai.patched.test.ts (13 tests) 4ms
+ ✓ src/todo.test.ts (16 tests) 5ms
+ ✓ src/storage.test.ts (11 tests) 4ms
+
+ Test Files  3 passed (3)
+      Tests  40 passed (40)
+   Start at  16:39:38
+   Duration  188ms (import 48%, transform 25%, worker 16%, tests 12%)
+
+# npm run build
+> todo-v4-react@4.0.0 build
+> tsc --noEmit && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 36 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.40 kB │ gzip:  0.28 kB
+dist/assets/index-DbxXzsET.css    5.12 kB │ gzip:  1.30 kB
+dist/assets/index-_5ac88HS.js   269.41 kB │ gzip: 85.97 kB
+
+✓ built in 118ms

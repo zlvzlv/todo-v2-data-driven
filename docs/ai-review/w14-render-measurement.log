@@ -1,0 +1,234 @@
+==============================================================================
+# 优化前：Hook 里的操作函数是普通函数、TodoItem 没包 memo（captures/render-before.log）
+==============================================================================
+W14 重渲染测量（label=before，vite preview 生产产物，Edge headless）
+页面初始待办条数：3
+
+# A 输入框连续打 6 个字符
+  => TodoPage 重渲染 0 次，TodoItem 重渲染 0 次（共 0 条日志）
+
+# B 勾选第 1 条待办
+  => TodoPage 重渲染 1 次，TodoItem 重渲染 3 次
+  [render] TodoPage all 3
+  [render] TodoItem#1 买牛奶
+  [render] TodoItem#2 写周报
+  [render] TodoItem#3 复习数据库
+
+# C 点「未完成」筛选（可见集合不变）
+  => TodoPage 重渲染 1 次，TodoItem 重渲染 3 次
+  [render] TodoPage active 3
+  [render] TodoItem#1 买牛奶
+  [render] TodoItem#2 写周报
+  [render] TodoItem#3 复习数据库
+
+# 汇总（JSON）
+{
+  "label": "before",
+  "itemsBefore": 3,
+  "scenarios": {
+    "typing": {
+      "pageRenders": 0,
+      "itemRenders": 0
+    },
+    "toggle": {
+      "pageRenders": 1,
+      "itemRenders": 3
+    },
+    "filter": {
+      "pageRenders": 1,
+      "itemRenders": 3
+    }
+  }
+}
+
+==============================================================================
+# 只给 TodoItem 包 React.memo，回调仍每次换身份（captures/render-memo.log）
+==============================================================================
+W14 重渲染测量（label=memo，vite preview 生产产物，Edge headless）
+页面初始待办条数：3
+
+# A 输入框连续打 6 个字符
+  => TodoPage 重渲染 0 次，TodoItem 重渲染 0 次（共 0 条日志）
+
+# B 勾选第 1 条待办
+  => TodoPage 重渲染 1 次，TodoItem 重渲染 3 次
+  [render] TodoPage all 3
+  [render] TodoItem#1 买牛奶
+  [render] TodoItem#2 写周报
+  [render] TodoItem#3 复习数据库
+
+# C 点「未完成」筛选（可见集合不变）
+  => TodoPage 重渲染 1 次，TodoItem 重渲染 3 次
+  [render] TodoPage active 3
+  [render] TodoItem#1 买牛奶
+  [render] TodoItem#2 写周报
+  [render] TodoItem#3 复习数据库
+
+# 汇总（JSON）
+{
+  "label": "memo",
+  "itemsBefore": 3,
+  "scenarios": {
+    "typing": {
+      "pageRenders": 0,
+      "itemRenders": 0
+    },
+    "toggle": {
+      "pageRenders": 1,
+      "itemRenders": 3
+    },
+    "filter": {
+      "pageRenders": 1,
+      "itemRenders": 3
+    }
+  }
+}
+
+==============================================================================
+# 最终版：memo + useCallback（Hook 内）+ useMemo 过滤（captures/render-after.log）
+==============================================================================
+W14 重渲染测量（label=after，vite preview 生产产物，Edge headless）
+页面初始待办条数：3
+
+# A 输入框连续打 6 个字符
+  => TodoPage 重渲染 0 次，TodoItem 重渲染 0 次（共 0 条日志）
+
+# B 勾选第 1 条待办
+  => TodoPage 重渲染 1 次，TodoItem 重渲染 1 次
+  [render] TodoPage all 3
+  [render] TodoItem#1 买牛奶
+
+# C 点「未完成」筛选（可见集合不变）
+  => TodoPage 重渲染 1 次，TodoItem 重渲染 0 次
+  [render] TodoPage active 3
+
+# 汇总（JSON）
+{
+  "label": "after",
+  "itemsBefore": 3,
+  "scenarios": {
+    "typing": {
+      "pageRenders": 0,
+      "itemRenders": 0
+    },
+    "toggle": {
+      "pageRenders": 1,
+      "itemRenders": 1
+    },
+    "filter": {
+      "pageRenders": 1,
+      "itemRenders": 0
+    }
+  }
+}
+
+==============================================================================
+# 对照实验：把输入框 state 提升到页面，且 TodoItem 不加 memo（captures/render-lift-no-memo.log）
+==============================================================================
+W14 重渲染测量（label=lift-no-memo，vite preview 生产产物，Edge headless）
+页面初始待办条数：3
+
+# A 输入框连续打 6 个字符
+  => TodoPage 重渲染 6 次，TodoItem 重渲染 18 次（共 24 条日志）
+  [render] TodoPage all 3
+  [render] TodoItem#1 买牛奶
+  [render] TodoItem#2 买牛写周报
+  [render] TodoItem#3 买牛写周复习数据库
+  [render] TodoPage all 3
+  [render] TodoItem#1 买牛奶
+  [render] TodoItem#2 买牛写周报
+  [render] TodoItem#3 买牛写周复习数据库
+  [render] TodoPage all 3
+  [render] TodoItem#1 买牛奶
+  [render] TodoItem#2 买牛写周报
+  [render] TodoItem#3 买牛写周复习数据库
+  [render] TodoPage all 3
+  [render] TodoItem#1 买牛奶
+  [render] TodoItem#2 买牛写周报
+  [render] TodoItem#3 买牛写周复习数据库
+  [render] TodoPage all 3
+  [render] TodoItem#1 买牛奶
+  [render] TodoItem#2 买牛写周报
+  [render] TodoItem#3 买牛写周复习数据库
+  [render] TodoPage all 3
+  [render] TodoItem#1 买牛奶
+  [render] TodoItem#2 买牛写周报
+  [render] TodoItem#3 买牛写周复习数据库
+
+# B 勾选第 1 条待办
+  => TodoPage 重渲染 1 次，TodoItem 重渲染 3 次
+  [render] TodoPage all 3
+  [render] TodoItem#1 买牛奶
+  [render] TodoItem#2 买牛写周报
+  [render] TodoItem#3 买牛写周复习数据库
+
+# C 点「未完成」筛选（可见集合不变）
+  => TodoPage 重渲染 1 次，TodoItem 重渲染 3 次
+  [render] TodoPage active 3
+  [render] TodoItem#1 买牛奶
+  [render] TodoItem#2 买牛写周报
+  [render] TodoItem#3 买牛写周复习数据库
+
+# 汇总（JSON）
+{
+  "label": "lift-no-memo",
+  "itemsBefore": 3,
+  "scenarios": {
+    "typing": {
+      "pageRenders": 6,
+      "itemRenders": 18
+    },
+    "toggle": {
+      "pageRenders": 1,
+      "itemRenders": 3
+    },
+    "filter": {
+      "pageRenders": 1,
+      "itemRenders": 3
+    }
+  }
+}
+
+==============================================================================
+# 对照实验：输入框 state 提升到页面，但 TodoItem 有 memo（captures/render-lift-memo.log）
+==============================================================================
+W14 重渲染测量（label=lift-memo，vite preview 生产产物，Edge headless）
+页面初始待办条数：3
+
+# A 输入框连续打 6 个字符
+  => TodoPage 重渲染 6 次，TodoItem 重渲染 0 次（共 6 条日志）
+  [render] TodoPage all 3
+  [render] TodoPage all 3
+  [render] TodoPage all 3
+  [render] TodoPage all 3
+  [render] TodoPage all 3
+  [render] TodoPage all 3
+
+# B 勾选第 1 条待办
+  => TodoPage 重渲染 1 次，TodoItem 重渲染 1 次
+  [render] TodoPage all 3
+  [render] TodoItem#1 买牛奶
+
+# C 点「未完成」筛选（可见集合不变）
+  => TodoPage 重渲染 1 次，TodoItem 重渲染 0 次
+  [render] TodoPage active 3
+
+# 汇总（JSON）
+{
+  "label": "lift-memo",
+  "itemsBefore": 3,
+  "scenarios": {
+    "typing": {
+      "pageRenders": 6,
+      "itemRenders": 0
+    },
+    "toggle": {
+      "pageRenders": 1,
+      "itemRenders": 1
+    },
+    "filter": {
+      "pageRenders": 1,
+      "itemRenders": 0
+    }
+  }
+}

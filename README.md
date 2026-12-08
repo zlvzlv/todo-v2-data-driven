@@ -32,20 +32,47 @@
 - **AI 建议审查**：路由表是否值得抽离成 `routes.tsx`，Prompt 与 AI 回复原文见
   `docs/ai-review/w13-prompt.md` / `w13-router-review.md`，结论是暂不抽离、只拆 `AppNav`。
 
+## W14：V4.0 正式版（自定义 Hook + 重渲染优化 + 架构审查）
+
+在 V4.0 RC 上做工程收尾，不重写 Todo 业务逻辑：
+
+- **自定义 Hook**：新建 `src/hooks/useTodos.ts`，用 `useState` + 函数式更新
+  `setTodos((prev) => ...)` 封装 `addTodo / toggleTodo / removeTodo`（另补 `editTodo`
+  与只读的 `findTodo`，因为页面拿不到 `setTodos`）；操作函数全部用 `useCallback` 包住，
+  依赖数组都是 `[]`（函数式更新不依赖外部可变值）。
+- **状态独立验证**：新建最小演示页 `src/pages/ArchivePage.tsx`（纯内存、不做归档流程），
+  与 `TodoPage` 各调一次 `useTodos`，路由 `/archive`；实测两页互不串数据、存档页刷新回初始态。
+- **容器化**：`TodoPage` 变成容器——状态逻辑在 Hook 里、持久化（localStorage）留在页面；
+  `TodoForm / TodoList / TodoItem` 三个子组件代码未改写，W12 的 `TodoApp` 因状态持有者上移而删除。
+- **重渲染优化**：先测量再优化——`React.memo(TodoItem)` + Hook 内 `useCallback` +
+  `useMemo` 过滤。生产产物实测：勾选 1 条时条目重渲染 **3 → 1**，切筛选时 **3 → 0**；
+  打字本来就不触发列表重渲染（输入 state 在 `TodoForm` 内部）。另做了「把输入 state 提升到
+  页面」的对照实验（不带 memo 时 6 个字符 → 18 次条目重渲染），证明局部 state 才是第一道优化。
+- **架构审查**：`useTodos` 被两页调用**不等于**共享状态；方案 A（各页独立）vs 方案 B
+  （状态提升 / Context）的比较与结论见 `docs/ai-review/w14-prompt.md` / `w14-review.md`，
+  结论是当前规模维持方案 A、不为演示页引入 Context/Store。
+- **验证**：`tsc --noEmit` / `eslint` / `npm test`（40 条）/ `npm run build` 全过；
+  真实 Edge 逐项验证三页路由、两页状态独立、纯内存页刷新、编辑/删除、404 兜底与生产产物，
+  日志见 `docs/ai-review/w14-ui-check.log`；重渲染数据见 `w14-render-measurement.log`。
+- **排错证据**：第一版 Hook/页面故意写坏，`npx tsc --noEmit --pretty` 报 10 条错（TS2304/
+  TS7006×6/TS2741/TS2353/TS2307），修正后通过，见 `docs/ai-review/w14-tsc-error.log`。
+
 ## 目录
 
 ```text
 src/
-  App.tsx                   W13 应用外壳：BrowserRouter + 三条路由 + AppNav（NavLink）
+  App.tsx                   W14 应用外壳：BrowserRouter + 四条路由（含 /archive）+ AppNav
   pages/
     HomePage.tsx            首页：项目介绍 + Link 进入 /todos
-    TodoPage.tsx            待办页：复用 W12 的 TodoApp 作为页面主体
+    TodoPage.tsx            待办页（容器）：useTodos + localStorage 持久化 + 过滤/计数
+    ArchivePage.tsx         W14 新建：归档演示页（纯内存、不做归档流程）
     NotFoundPage.tsx        兜底页：path="*" 命中，404 + 回首页 Link
+  hooks/
+    useTodos.ts             W14 自定义 Hook：useState + 函数式更新 + useCallback 封装增删改
   components/
-    TodoApp.tsx             根组件：useState + 增删改 + 启动迁移 + 持久化
     TodoForm.tsx            受控输入 + 提交回调（Enter 兼容中文输入法）
     TodoList.tsx            列表：空态 / 映射 TodoItem
-    TodoItem.tsx            单条：checkbox + 文本 + 编辑/删除按钮
+    TodoItem.tsx            单条：checkbox + 文本 + 编辑/删除按钮（W14 用 React.memo 包住）
     ThemeToggle.tsx         主题切换按钮（消费 ThemeContext）
     ThemeStatus.tsx         统计栏里的当前主题（消费 ThemeContext）
   context/
@@ -58,6 +85,13 @@ src/
   todo.ai.patched.test.ts  审查 AI 生成测试后修补的 13 条
   styles.css               样式（含 W13 导航 / 首页 / 404 样式）
 docs/ai-review/
+  w14-prompt.md            W14 任务 3 发给 AI 的方案比较 Prompt 原文（含提问前的独立判断）
+  w14-review.md            AI 回复原文摘录 + 逻辑复用/状态共享审查结论
+  w14-tsc-error.log        故意写坏的第一版 npx tsc --noEmit --pretty 真实报错（10 条）
+  w14-checks.log           tsc / lint / test / build 四项真实输出
+  w14-render-measurement.log  优化前 / 只加 memo / 优化后 / 输入 state 提升对照实验的日志
+  w14-render-experiment.md 测量方法、真实数据表与结论（含 useMemo 收益判断）
+  w14-ui-check.log         真实浏览器逐项行为验证结论（含生产产物复测）
   w13-prompt.md            W13 任务 3 发给 AI 的路由抽离 Prompt 原文
   w13-router-review.md     AI 建议原文摘录 + 抽离结论
   w13-tsc-error.log        修正前 npx tsc --noEmit --pretty 的真实报错
@@ -102,3 +136,9 @@ npm run dev           # 本地起 Vite（http://localhost:5173/）
 7. **路由边界（W13）**：`ThemeProvider` 在 `App` 外层（`main.tsx`），`BrowserRouter` 在 `App` 内层，
    所以切路由只重建页面、不重建 Provider；`TodoApp` 的 state 会随页面卸载而丢，
    靠 localStorage 惰性初始化恢复——这正是"切页后数据仍在"的验证点。
+8. **状态所有权（W14）**：`useTodos` 只复用逻辑、不复用状态；`TodoPage` 与 `ArchivePage`
+   各调一次就是两份独立 state，归档演示页甚至不接 localStorage（刷新即清空），
+   这正是"逻辑复用 ≠ 状态共享"的实证。
+9. **优化顺序（W14）**：先观察 → 再测量 → 后优化。`React.memo` 单独用没有收益（回调身份
+   每次变），必须和 Hook 内的 `useCallback` 配套；`useMemo` 只用在派生的过滤结果上，
+   简单计数不缓存。优化不是越多越好，要有测量数据支撑。
