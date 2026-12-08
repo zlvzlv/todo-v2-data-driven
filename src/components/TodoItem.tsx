@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { Todo } from '../todo';
 
 export interface TodoItemProps {
@@ -8,7 +9,7 @@ export interface TodoItemProps {
 }
 
 /** 单条待办：只接收数据 + 回调，不碰父组件状态 */
-export default function TodoItem({ todo, onToggle, onRemove, onEdit }: TodoItemProps) {
+function TodoItem({ todo, onToggle, onRemove, onEdit }: TodoItemProps) {
   return (
     <li className={todo.completed ? 'todo-item completed' : 'todo-item'}>
       <input
@@ -42,3 +43,10 @@ export default function TodoItem({ todo, onToggle, onRemove, onEdit }: TodoItemP
     </li>
   );
 }
+
+/**
+ * React.memo：对 props 做浅比较。todo 在不可变更新里只有被改的那条会换新对象，
+ * 其余条目引用不变；只要回调也不再每次换身份，没变化的条目就能整段跳过重渲染。
+ * memo 是「组件包装器」，不是 Hook：它不需要在函数组件内部按调用顺序执行，也不参与 hooks 链表。
+ */
+export default memo(TodoItem);

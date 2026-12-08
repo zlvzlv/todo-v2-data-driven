@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   MAX_TEXT_LENGTH,
   filterTodos,
@@ -55,10 +55,11 @@ function loadInitialState(): StartupState {
 
 /**
  * 待办页：W14 之后它成了「容器」——增删改逻辑在 useTodos 里，持久化仍留在本页。
+ * 页面自己只保留三样东西：启动时的惰性初始状态、筛选条件、以及提示文案。
  */
 export default function TodoPage() {
   const [initial] = useState<StartupState>(() => loadInitialState());
-  const { todos, addTodo, toggleTodo, removeTodo, editTodo } = useTodos(initial.todos);
+  const { todos, addTodo, toggleTodo, removeTodo, editTodo, findTodo } = useTodos(initial.todos);
   const [filter, setFilter] = useState<TodoFilter>(initial.filter);
   const [message, setMessage] = useState('');
 
@@ -66,37 +67,47 @@ export default function TodoPage() {
     persist({ version: STORAGE_VERSION, todos, filter });
   }, [todos, filter]);
 
+  // useMemo 缓存过滤结果：只有 todos / filter 变了才重新过滤
   const visibleTodos = useMemo(() => filterTodos(todos, filter), [todos, filter]);
+  // 计数是 O(n) 的简单计算（本项目 n 只有个位数），没必要再包一层 useMemo
   const activeCount = todos.filter((todo) => !todo.completed).length;
 
-  const handleAdd = (rawText: string): boolean => {
-    const outcome = addTodo(rawText);
-    if (!outcome.ok) {
-      setMessage(
-        outcome.reason === 'too-long'
-          ? `单条内容不能超过 ${MAX_TEXT_LENGTH} 字`
-          : '请输入内容后再添加',
-      );
-      return false;
-    }
-    setMessage('');
-    return true;
-  };
+  // 页面对 Hook 的操作函数再包一层，是为了加「提示文案」这层 UI 逻辑；
+  // 依赖数组里只放 Hook 给的稳定函数，所以这两层包装身份也稳定。
+  const handleAdd = useCallback(
+    (rawText: string): boolean => {
+      const outcome = addTodo(rawText);
+      if (!outcome.ok) {
+        setMessage(
+          outcome.reason === 'too-long'
+            ? `单条内容不能超过 ${MAX_TEXT_LENGTH} 字`
+            : '请输入内容后再添加',
+        );
+        return false;
+      }
+      setMessage('');
+      return true;
+    },
+    [addTodo],
+  );
 
-  const handleEdit = (id: number): void => {
-    const target = todos.find((todo) => todo.id === id);
-    if (target === undefined) return;
-    const newText = window.prompt('修改任务内容：', target.text);
-    if (newText === null) return;
-    const outcome = editTodo(id, newText);
-    if (!outcome.ok) {
-      setMessage(
-        outcome.reason === 'too-long' ? `单条内容不能超过 ${MAX_TEXT_LENGTH} 字` : '内容不能为空',
-      );
-      return;
-    }
-    setMessage('');
-  };
+  const handleEdit = useCallback(
+    (id: number): void => {
+      const target = findTodo(id);
+      if (target === undefined) return;
+      const newText = window.prompt('修改任务内容：', target.text);
+      if (newText === null) return;
+      const outcome = editTodo(id, newText);
+      if (!outcome.ok) {
+        setMessage(
+          outcome.reason === 'too-long' ? `单条内容不能超过 ${MAX_TEXT_LENGTH} 字` : '内容不能为空',
+        );
+        return;
+      }
+      setMessage('');
+    },
+    [editTodo, findTodo],
+  );
 
   return (
     <section className="page page-todos">
