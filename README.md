@@ -56,6 +56,10 @@
   日志见 `docs/ai-review/w14-ui-check.log`；重渲染数据见 `w14-render-measurement.log`。
 - **排错证据**：第一版 Hook/页面故意写坏，`npx tsc --noEmit --pretty` 报 10 条错（TS2304/
   TS7006×6/TS2741/TS2353/TS2307），修正后通过，见 `docs/ai-review/w14-tsc-error.log`。
+- **真实浏览器测出的设计缺陷**：第一版 `addTodo` 把结果写在 `setTodos` 的 updater 闭包里再返回，
+  浏览器实测发现 updater 在函数返回之后才执行（StrictMode 下还执行两次），导致 /archive 里
+  「列表加进去了但输入框不清空、还误报错」。修复为「`checkText` 同步校验 + 列表仍函数式更新」，
+  修复前后证据见 `docs/ai-review/w14-add-race.log`。
 
 ## 目录
 
@@ -91,6 +95,7 @@ docs/ai-review/
   w14-checks.log           tsc / lint / test / build 四项真实输出
   w14-render-measurement.log  优化前 / 只加 memo / 优化后 / 输入 state 提升对照实验的日志
   w14-render-experiment.md 测量方法、真实数据表与结论（含 useMemo 收益判断）
+  w14-add-race.log         浏览器实测出的 addTodo 返回值缺陷：现象、根因调试、修复前后数据
   w14-ui-check.log         真实浏览器逐项行为验证结论（含生产产物复测）
   w13-prompt.md            W13 任务 3 发给 AI 的路由抽离 Prompt 原文
   w13-router-review.md     AI 建议原文摘录 + 抽离结论

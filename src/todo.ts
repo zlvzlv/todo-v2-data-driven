@@ -28,7 +28,7 @@ export type UpdateResult =
   | { readonly ok: true; readonly todos: readonly Todo[] }
   | { readonly ok: false; readonly reason: FailureReason };
 
-type TextCheck =
+export type TextCheck =
   | { readonly ok: true; readonly text: string }
   | { readonly ok: false; readonly reason: 'empty' | 'too-long' };
 
@@ -84,7 +84,7 @@ export function parseTodoId(raw: string | null | undefined): number | null {
   return id;
 }
 
-function checkText(rawText: string): TextCheck {
+export function checkText(rawText: string): TextCheck {
   const text = rawText.trim();
   if (text.length === 0) return { ok: false, reason: 'empty' };
   if (text.length > MAX_TEXT_LENGTH) return { ok: false, reason: 'too-long' };

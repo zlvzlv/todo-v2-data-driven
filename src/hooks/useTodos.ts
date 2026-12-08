@@ -11,10 +11,13 @@
  * 4) 操作函数全部用 useCallback 包住：身份稳定，配合 React.memo(TodoItem) 才能让
  *    没变化的条目真正跳过重渲染。useCallback 必须在 Hook 内部完成，因为页面拿不到
  *    setTodos，页面自己也包不出稳定身份的操作函数。
+ * 5) addTodo / editTodo 的返回值必须「同步可算」：失败原因（空/超长/找不到）只依赖
+ *    入参和当前数据快照，不能依赖 updater 何时执行（实测 updater 在调用返回后才跑）。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   addTodo as addTodoToList,
+  checkText,
   nextId,
   removeTodo as removeTodoFromList,
   toggleTodo as toggleTodoInList,
@@ -25,7 +28,7 @@ import {
 
 /** 新增的结果：页面据此决定提示文案，Hook 本身不做提示 */
 export type AddOutcome =
-  | { readonly ok: true; readonly todo: Todo }
+  | { readonly ok: true }
   | { readonly ok: false; readonly reason: FailureReason };
 
 /** 编辑结果：不需要新对象，成功与否就够了 */
@@ -56,19 +59,19 @@ export function useTodos(initialTodos: readonly Todo[] = EMPTY_TODOS): UseTodosA
   }, [todos]);
 
   const addTodo = useCallback((rawText: string): AddOutcome => {
-    // addTodo 的新 id 要按「上一份状态」来算，所以校验和计算都放进 updater 里做；
-    // updater 必须是纯函数，这里只把结果写到闭包变量上（同一个 prev 重复调用结果相同）。
-    let outcome: AddOutcome = { ok: false, reason: 'empty' };
+    // 结果必须同步返回：文本校验只依赖 rawText 本身（空/超长），先校验、失败立刻返回；
+    // 成功时列表更新仍走函数式更新，新 id 在 updater 里按上一份 state 算。
+    // 不能像第一版那样把结果写在 updater 的闭包变量里再 return：实测 updater 会在
+    // addTodo 返回之后才执行（StrictMode 下还会执行两次），调用方拿到的永远是默认失败值。
+    const checked = checkText(rawText);
+    if (!checked.ok) {
+      return { ok: false, reason: checked.reason };
+    }
     setTodos((prev) => {
       const result = addTodoToList(prev, rawText, nextId(prev));
-      if (!result.ok) {
-        outcome = { ok: false, reason: result.reason };
-        return prev;
-      }
-      outcome = { ok: true, todo: result.todo };
-      return result.todos;
+      return result.ok ? result.todos : prev;
     });
-    return outcome;
+    return { ok: true };
   }, []);
 
   const toggleTodo = useCallback((id: number): void => {
@@ -82,17 +85,18 @@ export function useTodos(initialTodos: readonly Todo[] = EMPTY_TODOS): UseTodosA
   // 模板只要求 add / toggle / remove；edit 是 TodoPage 原本就有的功能，
   // 页面既然拿不到 setTodos，改文本也只能由 Hook 提供，否则就得把状态搬回页面。
   const editTodo = useCallback((id: number, rawText: string): EditOutcome => {
-    let outcome: EditOutcome = { ok: false, reason: 'not-found' };
+    const checked = checkText(rawText);
+    if (!checked.ok) {
+      return { ok: false, reason: checked.reason };
+    }
+    if (todosRef.current.every((todo) => todo.id !== id)) {
+      return { ok: false, reason: 'not-found' };
+    }
     setTodos((prev) => {
       const result = updateTodoInList(prev, id, rawText);
-      if (!result.ok) {
-        outcome = { ok: false, reason: result.reason };
-        return prev;
-      }
-      outcome = { ok: true };
-      return result.todos;
+      return result.ok ? result.todos : prev;
     });
-    return outcome;
+    return { ok: true };
   }, []);
 
   const findTodo = useCallback(

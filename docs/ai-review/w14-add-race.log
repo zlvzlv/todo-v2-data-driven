@@ -1,0 +1,70 @@
+# W14 真实浏览器测试发现的一个 Hook 设计缺陷（修复前后证据）
+
+## 现象（修复前，dev server 5178 实测）
+
+截图 `screenshots/archive.png` 的第一版里能看到：我在 /archive 输入「归档演示任务B」后点「加入归档」，
+列表里确实加进去了，但输入框没清空，还弹了红色的「请输入内容后再添加」。
+
+用 `tools/check-add-race.mjs` 在浏览器里定点复现，修复前的真实输出
+（`captures/race-before-fix.log`）：
+
+```text
+# 立刻点击（打完字后等 0ms 再点「加入归档」）
+  列表=["示例：上季度已归档的任务","竞态测试-立刻点击"]
+  输入框残留="竞态测试-立刻点击"  提示文案="请输入内容后再添加"
+
+# 等 150ms 再点（打完字后等 150ms 再点「加入归档」）
+  列表=["示例：上季度已归档的任务","竞态测试-等 150ms 再点"]
+  输入框残留="竞态测试-等 150ms 再点"  提示文案="请输入内容后再添加"
+
+# /todos：立刻点击（打完字后等 0ms 再点「添加」）
+  列表=["待办-立刻点击"]
+  输入框残留=""  提示文案=""
+
+结论：/archive 立刻点击时列表已经加进去了（2 条），但输入框残留="竞态测试-立刻点击"、提示="请输入内容后再添加"；
+隔 150ms 点击同样残留（"竞态测试-等 150ms 再点"）。/todos 立刻点击：输入框残留=""、提示=""。
+```
+
+## 根因（在 Hook 里临时加三行 console.log 抓的）
+
+修复前 `addTodo` 的实现是「把结果写在 setTodos 的 updater 闭包变量里，再 return outcome」。
+控制台时间顺序证明这个假设是错的（`[dbg]` 前缀是临时调试日志，已删）：
+
+```text
+[dbg] addTodo enter, text= "根因测试"
+[dbg] addTodo return, outcome= {"ok":false,"reason":"empty"}   ← 先返回了默认失败值
+[dbg] updater runs, prevLen= 1                                  ← updater 之后才执行
+[dbg] updater runs, prevLen= 1                                  ← StrictMode 下还执行了两次
+```
+
+也就是说：`setTodos(fn)` 里的 `fn` 不保证在 `setState` 调用返回前执行（开发模式 StrictMode 还会
+执行两次），所以「靠 updater 的副作用回传返回值」本身就不成立，调用方读到的永远是初始的失败值。
+同一个 Hook 在 /todos 上没复现只是时序巧合，不能依赖。
+
+## 修复
+
+把「成败判断」和「列表更新」拆开：
+
+- 增加 `checkText` 的导出（`src/todo.ts`），`addTodo` / `editTodo` 先用它**同步**判断空/超长，
+  失败立即返回；`editTodo` 的 not-found 用 `todosRef.current`（最新快照）同步判断。
+- 真正的列表更新仍然用函数式更新 `setTodos((prev) => ...)`，新 id 按上一份 state 算。
+- `AddOutcome` 去掉用不到的 `todo` 字段，类型上也就没法再依赖 updater 的产物。
+
+## 修复后复测（`captures/race-after-fix.log`）
+
+```text
+# 立刻点击（打完字后等 0ms 再点「加入归档」）
+  列表=["示例：上季度已归档的任务","竞态测试-立刻点击"]
+  输入框残留=""  提示文案=""
+
+# 等 150ms 再点（打完字后等 150ms 再点「加入归档」）
+  列表=["示例：上季度已归档的任务","竞态测试-等 150ms 再点"]
+  输入框残留=""  提示文案=""
+
+# /todos：立刻点击（打完字后等 0ms 再点「添加」）
+  列表=["待办-立刻点击"]
+  输入框残留=""  提示文案=""
+```
+
+修复后重新跑 `tools/capture-ui.mjs`，/archive 的断言里增加了「输入框残留为空且提示为空」，
+11 项断言全过（见 `w14-ui-check.log`）；截图 `screenshots/archive.png` 也是修复后的状态。
